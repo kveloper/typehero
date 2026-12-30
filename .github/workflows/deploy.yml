@@ -1,0 +1,75 @@
+name: Deploy Typehero to GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: pages-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Install Godot and its single-threaded Web template
+        env:
+          GODOT_VERSION: 4.7.2
+        shell: bash
+        run: |
+          cd "$RUNNER_TEMP"
+          base="https://downloads.godotengine.org/?version=${GODOT_VERSION}&flavor=stable"
+          curl -fL --retry 3 -o editor.zip "$base&platform=linux.64&slug=linux.x86_64.zip"
+          curl -fL --retry 3 -o templates.tpz "$base&platform=templates&slug=export_templates.tpz"
+          unzip -q editor.zip
+          install -Dm755 "Godot_v${GODOT_VERSION}-stable_linux.x86_64" "$RUNNER_TEMP/bin/godot"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+          target="${XDG_DATA_HOME:-$HOME/.local/share}/godot/export_templates/${GODOT_VERSION}.stable"
+          mkdir -p "$target"
+          unzip -qj templates.tpz templates/web_nothreads_release.zip -d "$target"
+
+      - name: Import assets and run game tests
+        run: |
+          godot --headless --path typehero --import
+          godot --headless --path typehero --script tests.gd
+
+      - name: Export and verify the Web release
+        shell: bash
+        run: |
+          mkdir -p build/typehero
+          godot --headless --path typehero --export-release Web
+          cd build/typehero
+          for file in index.{html,js,wasm,pck,png,icon.png,apple-touch-icon.png,audio.worklet.js,audio.position.worklet.js}; do
+            test -s "$file" || { echo "::error::Missing or empty $file"; exit 1; }
+          done
+          grep -Fq 'const GODOT_THREADS_ENABLED = false;' index.html
+
+      - name: Upload the Web release
+        uses: actions/upload-pages-artifact@v4
+        with:
+          path: build/typehero
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

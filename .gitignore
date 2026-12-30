@@ -1,0 +1,38 @@
+# Godot generates caches here. Keep *.import, *.uid and export_presets.cfg.
+.godot/
+.import/
+export_credentials.cfg
+/typehero/android/
+
+# Exports, templates, and local build tools
+/build/
+/.build/
+/Web/
+/Windows/
+/macOS/
+/Typehero-Web.zip
+/windows_release_x86_64.exe
+*.tpz
+*.pck
+*.wasm
+
+# Previously exported at the repository root
+/index.html
+/index.js
+/index.audio.*.js
+/index*.png
+
+# Local settings and temporary files
+.vscode/
+.idea/
+.env
+.env.*
+!.env.example
+__pycache__/
+*.log
+*.tmp
+*.swp
+*~
+.DS_Store
+Thumbs.db
+desktop.ini
